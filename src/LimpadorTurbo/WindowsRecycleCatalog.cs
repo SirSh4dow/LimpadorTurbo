@@ -127,7 +127,7 @@ public sealed class WindowsRecycleCatalog : IRecycleBinCatalog
             var clsid = new Guid("3ad05575-8857-4850-9277-11b85bdb8e09");
             var iid = new Guid("947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8");
             int hr = CoCreateInstance(ref clsid, IntPtr.Zero, 1, ref iid, out object operationObject);
-            if (hr != 0) return (false, $"CoCreateInstance falhou (0x{hr:X8})");
+            if (hr < 0) return (false, $"CoCreateInstance falhou (0x{hr:X8})");
             operation = (IFileOperationNative)operationObject;
 
             var sink = new MoveProgressSink();
@@ -250,7 +250,7 @@ public sealed class WindowsRecycleCatalog : IRecycleBinCatalog
     {
         DateTimeKind.Utc => date,
         DateTimeKind.Local => date.ToUniversalTime(),
-        _ => DateTime.SpecifyKind(date, DateTimeKind.Local).ToUniversalTime(),
+        _ => DateTime.SpecifyKind(date, DateTimeKind.Utc), // property system devolve FILETIME (UTC) sem Kind
     };
 
     private static bool PathExistsOrUnknown(string path)
@@ -398,7 +398,7 @@ public sealed class WindowsRecycleCatalog : IRecycleBinCatalog
             string? newName, int hrMove, IShellItemNative? newlyCreated)
         {
             MoveResult = hrMove;
-            MoveSucceeded = hrMove == 0 && newlyCreated is not null;
+            MoveSucceeded = hrMove >= 0 && newlyCreated is not null;
             return 0;
         }
 

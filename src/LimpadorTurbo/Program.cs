@@ -1,6 +1,6 @@
 using LimpadorTurbo;
 
-const string AppVersion = "0.1.0";
+const string AppVersion = "0.2.0";
 
 // Sem argumentos (ex.: duplo clique no .exe): roda o dry-run e pausa no fim,
 // senão a janela abre e fecha num piscar sem dar tempo de ler.
@@ -138,7 +138,7 @@ static void PauseBeforeClose()
 static void ShowUsage()
 {
     Console.WriteLine("""
-    LimpadorTurbo v0.1.0
+    LimpadorTurbo v0.2.0
 
     Uso:
       LimpadorTurbo clean           Dry-run: lista o que seria enviado pra Lixeira (padrão, não altera nada)

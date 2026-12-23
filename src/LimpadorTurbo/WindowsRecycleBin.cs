@@ -62,24 +62,24 @@ public sealed class WindowsRecycleBin : IRecycleBinWithReference
             var clsid = new Guid("3ad05575-8857-4850-9277-11b85bdb8e09"); // FileOperation coclass
             var iid = new Guid("947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8");   // IFileOperation
             int hr = CoCreateInstance(ref clsid, IntPtr.Zero, 1 /*CLSCTX_INPROC_SERVER*/, ref iid, out object obj);
-            if (hr != 0) { error = $"CoCreateInstance falhou (0x{hr:X8})"; return false; }
+            if (hr < 0) { error = $"CoCreateInstance falhou (0x{hr:X8})"; return false; }
             operation = (IFileOperation)obj;
 
             hr = operation.SetOperationFlags(FofAllowUndo | FofxRecycleOnDelete | FofNoUi);
-            if (hr != 0) { error = $"SetOperationFlags falhou (0x{hr:X8})"; return false; }
+            if (hr < 0) { error = $"SetOperationFlags falhou (0x{hr:X8})"; return false; }
 
             hr = operation.Advise(sink, out cookie);
-            if (hr != 0) { error = $"Advise falhou (0x{hr:X8})"; return false; }
+            if (hr < 0) { error = $"Advise falhou (0x{hr:X8})"; return false; }
 
             var shellItemIid = new Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"); // IShellItem
             hr = SHCreateItemFromParsingName(fullPath, IntPtr.Zero, ref shellItemIid, out item);
-            if (hr != 0 || item is null) { error = $"SHCreateItemFromParsingName falhou (0x{hr:X8})"; return false; }
+            if (hr < 0 || item is null) { error = $"SHCreateItemFromParsingName falhou (0x{hr:X8})"; return false; }
 
             hr = operation.DeleteItem(item, IntPtr.Zero);
-            if (hr != 0) { error = $"DeleteItem falhou (0x{hr:X8})"; return false; }
+            if (hr < 0) { error = $"DeleteItem falhou (0x{hr:X8})"; return false; }
 
             hr = operation.PerformOperations();
-            if (hr != 0) { error = $"PerformOperations falhou (0x{hr:X8})"; return false; }
+            if (hr < 0) { error = $"PerformOperations falhou (0x{hr:X8})"; return false; }
 
             if (operation.GetAnyOperationsAborted(out bool aborted) == 0 && aborted)
             { error = "operação abortada"; return false; }
@@ -179,7 +179,9 @@ public sealed class WindowsRecycleBin : IRecycleBinWithReference
         public int PostMoveItem(uint flags, IShellItem item, IShellItem destination, string? newName, int hrMove, IShellItem newlyCreated) => 0;
         public int PreCopyItem(uint flags, IShellItem item, IShellItem destination, string? newName) => 0;
         public int PostCopyItem(uint flags, IShellItem item, IShellItem destination, string? newName, int hrCopy, IShellItem newlyCreated) => 0;
-        public int PreDeleteItem(uint flags, IShellItem item) => 0;
+        public int PreDeleteItem(uint flags, IShellItem item) =>
+            // Sem TSF_DELETE_RECYCLE_IF_POSSIBLE (0x80) seria exclusão permanente: aborta ANTES.
+            (flags & 0x80) != 0 ? 0 : unchecked((int)0x80004004); // E_ABORT
 
         public int PostDeleteItem(uint flags, IShellItem item, int hrDelete, IShellItem newlyCreated)
         {
@@ -254,6 +256,60 @@ public sealed class WindowsRecyclePolicy : IRecyclePolicy
         { reason = $"arquivo maior/igual à cota da Lixeira ({maxCapacityMb} MB)"; return false; }
 
         return true;
+    }
+
+    public bool CanRecycleBatch(string anyFullPath, long totalBytes, out string reason)
+    {
+        reason = "";
+        if (!OperatingSystem.IsWindows()) { reason = "política de Lixeira só existe no Windows"; return false; }
+        string? root = Path.GetPathRoot(Path.GetFullPath(anyFullPath));
+        if (string.IsNullOrEmpty(root)) { reason = "sem unidade"; return false; }
+        string? volumeGuid = GetVolumeGuid(root);
+        uint? maxCapacityMb = volumeGuid is null ? null : ReadRegistryDword(
+            $@"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{volumeGuid}",
+            "MaxCapacity");
+        if (maxCapacityMb is null or 0)
+        {
+            // Cota desconhecida (padrão do Windows): lote limitado pra não expulsar itens antigos.
+            const long unknownQuotaBatchLimit = 1024L * 1024 * 1024;
+            if (totalBytes > unknownQuotaBatchLimit)
+            {
+                reason = $"lote de {totalBytes / (1024 * 1024)} MB acima do limite seguro de 1024 MB " +
+                         "com cota da Lixeira desconhecida; limpe em partes";
+                return false;
+            }
+            return true;
+        }
+        long quotaBytes = (long)maxCapacityMb.Value * 1024 * 1024;
+        long currentUsage = RecycleBinUsageBytes(root);
+        if (currentUsage >= 0 && currentUsage + totalBytes > quotaBytes)
+        {
+            reason = $"lote estouraria a cota da Lixeira ({maxCapacityMb} MB) e apagaria itens antigos de vez; " +
+                     "esvazie a Lixeira ou limpe em partes";
+            return false;
+        }
+        if (currentUsage < 0 && totalBytes > quotaBytes)
+        {
+            reason = $"lote maior que a cota da Lixeira ({maxCapacityMb} MB); limpe em partes";
+            return false;
+        }
+        return true;
+    }
+
+    private static long RecycleBinUsageBytes(string root)
+    {
+        try
+        {
+            string bin = Path.Combine(root, "$Recycle.Bin");
+            if (!Directory.Exists(bin)) return 0;
+            long total = 0;
+            foreach (string file in Directory.EnumerateFiles(bin, "*", SearchOption.AllDirectories))
+            {
+                try { total += new FileInfo(file).Length; } catch { return -1; }
+            }
+            return total;
+        }
+        catch { return -1; }
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

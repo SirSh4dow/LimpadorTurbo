@@ -18,6 +18,13 @@ public interface IRecycleBinWithReference : IRecycleBin
 public interface IRecyclePolicy
 {
     bool CanRecycle(string fullPath, long sizeBytes, out string reason);
+
+    /// <summary>Lote inteiro: não estourar a cota da Lixeira (o que apagaria itens antigos de vez).</summary>
+    bool CanRecycleBatch(string anyFullPath, long totalBytes, out string reason)
+    {
+        reason = "";
+        return true;
+    }
 }
 
 public sealed record DeleteOutcome(string FullPath, long SizeBytes, bool Recycled, string Detail);
@@ -102,6 +109,16 @@ public sealed class Deleter
         }
         _abortReason = null;
 
+        // Lote que estoura a cota da Lixeira apagaria itens antigos de vez: bloqueia antes.
+        long batchBytes = displayedList.Sum(c => c.SizeBytes);
+        if (displayedList.Count > 0 &&
+            !_policy.CanRecycleBatch(displayedList[0].FullPath, batchBytes, out string batchReason))
+        {
+            log.Dispose();
+            return new ApplyResult(true, $"recusado: {batchReason}; nada foi apagado",
+                Array.Empty<DeleteOutcome>());
+        }
+
         var allowed = new HashSet<string>(
             displayedList.Select(c => Path.GetFullPath(c.FullPath)),
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -174,7 +191,7 @@ public sealed class Deleter
         string? manifestId = null;
         if (_manifest is not null)
         {
-            try { manifestId = _manifest.BeginDeletion(fullPath, size, nowUtc); }
+            try { manifestId = _manifest.BeginDeletion(fullPath, size, DateTime.UtcNow); } // por item, não início do lote
             catch (Exception ex)
             {
                 _abortReason =
