@@ -428,8 +428,8 @@ public sealed class MainForm : Form
             Margin = Padding.Empty
         };
 
-        summaryLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
-        summaryLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        summaryLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        summaryLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         summaryLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var metricLeft = new FlowLayoutPanel
@@ -480,7 +480,7 @@ public sealed class MainForm : Form
 
         var readyDot = new StatusDot { Accent = AccentColor, Surface = CardColor, Size = new Size(8, 8), Margin = new Padding(0, 5, 7, 0) };
         ready.Controls.Add(readyDot);
-        ready.Controls.Add(MakeLabel("ANÁLISE SOB DEMANDA", 7.5f, MutedColor, FontStyle.Bold));
+        ready.Controls.Add(MakeLabel("SOB DEMANDA", 7.5f, MutedColor, FontStyle.Bold));
         metricRight.Controls.Add(ready);
 
         summaryLayout.Controls.Add(metricLeft, 0, 0);
@@ -3099,9 +3099,10 @@ internal sealed class EmptyStatePanel : Control
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(UiPalette.Surface);
 
-        int iconSize = UiDrawing.Scale(this, 58);
+        int iconSize = Math.Clamp(Height / 3, UiDrawing.Scale(this, 34), UiDrawing.Scale(this, 58));
         int centerX = Width / 2;
-        int iconY = Math.Max(UiDrawing.Scale(this, 18), Height / 2 - UiDrawing.Scale(this, 80));
+        int blockHeight = iconSize + UiDrawing.Scale(this, 19) + UiDrawing.Scale(this, 52);
+        int iconY = Math.Max(UiDrawing.Scale(this, 10), (Height - blockHeight) / 2);
 
         Rectangle halo = new(
             centerX - UiDrawing.Scale(this, 42),
