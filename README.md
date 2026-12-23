@@ -1,6 +1,6 @@
 # LimpadorTurbo
 
-CLI de limpeza para Windows em C#/.NET 8. Projeto próprio, inspirado no
+App de limpeza para Windows em C#/.NET 8 (interface gráfica premium + CLI). Projeto próprio, inspirado no
 comportamento de ferramentas como o Mole, sem reutilização de código de terceiros.
 
 ## Uso
@@ -10,7 +10,7 @@ comportamento de ferramentas como o Mole, sem reutilização de código de terce
     LimpadorTurbo --version
     LimpadorTurbo --help
 
-Alvos únicos da v0.1: `%LOCALAPPDATA%\Temp` e `%LOCALAPPDATA%\CrashDumps`,
+Alvos únicos (v0.1/v0.2): `%LOCALAPPDATA%\Temp` e `%LOCALAPPDATA%\CrashDumps`,
 só arquivos com mais de 7 dias (data mais recente entre criação e modificação).
 Pastas nunca são removidas. O espaço só é liberado ao esvaziar a Lixeira.
 Log de cada `--apply` em `%LOCALAPPDATA%\LimpadorTurbo\logs\`.
@@ -66,3 +66,18 @@ pra Documentos intacto, arquivo em uso pulado, elegível aparece na Lixeira e
 restaura, arquivo maior que a cota sem chave de registro não vira exclusão
 permanente). Compare o total do dry-run com a capacidade da Lixeira: lote
 grande pode expulsar itens antigos dela de vez.
+
+## v0.2
+
+- Interface gráfica escura com abas **Limpar** e **Restaurar**, seletor de unidade
+  (limpeza só onde há alvo seguro), alvos Temp/CrashDumps, idade mínima 7/14/30 dias,
+  progresso e cancelamento, seleção individual de arquivos.
+- Itens excluídos pelo app podem ser **restaurados pelo próprio app** (histórico em
+  `%LOCALAPPDATA%\LimpadorTurbo\deletions.jsonl` cruzado com a Lixeira do Windows;
+  nunca sobrescreve). A aba Restaurar não é backup: o Sensor de Armazenamento do
+  Windows pode esvaziar itens antigos da Lixeira.
+- Exclusão permanente é abortada antes de acontecer; lote que estouraria a cota da
+  Lixeira é bloqueado.
+- CI (GitHub Actions, windows-latest): build, testes (incluindo integração real
+  reciclar → listar → restaurar no fuso de Brasília), publish single-file e smoke
+  test que abre o exe e captura print da tela.
