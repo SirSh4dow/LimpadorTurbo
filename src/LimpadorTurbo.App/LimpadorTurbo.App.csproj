@@ -21,6 +21,8 @@
     <Compile Include="..\LimpadorTurbo\WindowsRecycleBin.cs" Link="Core\WindowsRecycleBin.cs" />
     <Compile Include="..\LimpadorTurbo\ScanOptions.cs" Link="Core\ScanOptions.cs" />
     <Compile Include="..\LimpadorTurbo\DeletionManifest.cs" Link="Core\DeletionManifest.cs" />
+    <Compile Include="..\LimpadorTurbo\Restorer.cs" Link="Core\Restorer.cs" />
+    <Compile Include="..\LimpadorTurbo\WindowsRecycleCatalog.cs" Link="Core\WindowsRecycleCatalog.cs" />
   </ItemGroup>
 
 </Project>

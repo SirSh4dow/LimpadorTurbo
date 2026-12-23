@@ -93,6 +93,69 @@ public sealed class PathGuard
         return owner;
     }
 
+    /// <summary>
+    /// Valida destino de restauração: caminho dentro de uma raiz permitida
+    /// (ou a própria raiz), com a folha podendo ainda não existir. Mesmas
+    /// recusas lexicais do Validate; todo componente existente da raiz até
+    /// o destino precisa ser diretório sem reparse point. Fail-closed.
+    /// </summary>
+    public TargetRoot? ValidateRestoreDestination(string? candidate, out string reason)
+    {
+        reason = "";
+        if (_roots.Count == 0) { reason = "nenhuma raiz válida"; return null; }
+        if (string.IsNullOrWhiteSpace(candidate)) { reason = "caminho vazio"; return null; }
+        if (candidate.StartsWith(@"\\", StringComparison.Ordinal)) { reason = "caminho UNC/prefixo não resolvido"; return null; }
+        if (!Path.IsPathFullyQualified(candidate)) { reason = "caminho não absoluto"; return null; }
+
+        string[] segments = candidate.Split(
+            new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+            StringSplitOptions.RemoveEmptyEntries);
+        foreach (string segment in segments)
+        {
+            if (segment is "." or "..") { reason = "segmento de traversal"; return null; }
+            if (segment.EndsWith('.') || segment.EndsWith(' ')) { reason = "ponto/espaço no fim do nome"; return null; }
+            if (ShortNamePattern.IsMatch(segment)) { reason = "nome 8.3 não resolvido"; return null; }
+            int colon = segment.IndexOf(':');
+            if (colon >= 0 && !(segment.Length == 2 && colon == 1 && char.IsLetter(segment[0])))
+            { reason = "alternate data stream (ADS)"; return null; }
+        }
+
+        string fullPath;
+        try { fullPath = TrimTrailingSeparators(Path.GetFullPath(candidate)); }
+        catch (Exception ex) { reason = $"caminho inválido: {ex.Message}"; return null; }
+
+        TargetRoot? owner = _roots.FirstOrDefault(r =>
+            string.Equals(fullPath, r.FullPath, PathComparison) || IsStrictlyUnder(fullPath, r.FullPath));
+        if (owner is null) { reason = "fora das raízes permitidas"; return null; }
+
+        // Componentes existentes entre a raiz e o destino: diretório sem reparse.
+        // A folha pode não existir (é o arquivo/pasta a restaurar ou recriar).
+        string current = owner.FullPath;
+        string relative = Path.GetRelativePath(owner.FullPath, fullPath);
+        var components = relative == "."
+            ? Array.Empty<string>()
+            : relative.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                StringSplitOptions.RemoveEmptyEntries);
+        for (int i = -1; i < components.Length; i++)
+        {
+            if (i >= 0) current = Path.Combine(current, components[i]);
+            bool isLeaf = i == components.Length - 1;
+            FileAttributes attrs;
+            try { attrs = File.GetAttributes(current); }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                if (i < 0) { reason = "raiz não existe"; return null; }
+                break; // daqui pra baixo ainda não existe: folha/pastas a recriar
+            }
+            catch (Exception ex) { reason = $"componente ilegível '{current}': {ex.Message}"; return null; }
+            if ((attrs & FileAttributes.ReparsePoint) != 0)
+            { reason = $"reparse point em '{current}'"; return null; }
+            if (!isLeaf && (attrs & FileAttributes.Directory) == 0)
+            { reason = $"arquivo ocupando caminho de pasta '{current}'"; return null; }
+        }
+        return owner;
+    }
+
     /// <summary>Validação completa: PathGuard + idade mínima (&gt; 7 dias pela data mais recente).</summary>
     public TargetRoot? ValidateEligible(string? candidate, DateTime nowUtc, out string reason)
     {
