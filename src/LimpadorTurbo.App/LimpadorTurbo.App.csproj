@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <AssemblyName>LimpadorTurbo</AssemblyName>
+    <RootNamespace>LimpadorTurbo.App</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Mesma lógica da CLI, sem duplicar código: compila os arquivos do núcleo direto. -->
+  <ItemGroup>
+    <Compile Include="..\LimpadorTurbo\Targets.cs" Link="Core\Targets.cs" />
+    <Compile Include="..\LimpadorTurbo\PathGuard.cs" Link="Core\PathGuard.cs" />
+    <Compile Include="..\LimpadorTurbo\Scanner.cs" Link="Core\Scanner.cs" />
+    <Compile Include="..\LimpadorTurbo\Deleter.cs" Link="Core\Deleter.cs" />
+    <Compile Include="..\LimpadorTurbo\WindowsRecycleBin.cs" Link="Core\WindowsRecycleBin.cs" />
+    <Compile Include="..\LimpadorTurbo\ScanOptions.cs" Link="Core\ScanOptions.cs" />
+    <Compile Include="..\LimpadorTurbo\DeletionManifest.cs" Link="Core\DeletionManifest.cs" />
+  </ItemGroup>
+
+</Project>

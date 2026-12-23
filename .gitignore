@@ -1,0 +1,17 @@
+# Build outputs
+**/bin/
+**/obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# JetBrains
+.idea/
+
+# Test results
+TestResults/
+
+# Logs
+*.log
