@@ -32,7 +32,7 @@ jobs:
       - name: Smoke test — clicou, abriu?
         shell: pwsh
         run: |
-          $exe = Join-Path $PWD "publish\LimpadorTurbo.App.exe"
+          $exe = Join-Path $PWD "publish\LimpadorTurbo.exe"
           if (-not (Test-Path $exe)) { throw "Exe não encontrado: $exe" }
           $proc = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 10
@@ -46,6 +46,13 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($proc.MainWindowTitle)) {
             throw "Processo vivo, mas nenhuma janela visível"
           }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+          $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+          $gfx.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          $bmp.Save((Join-Path $PWD "publish\tela-limpar.png"))
+          $gfx.Dispose(); $bmp.Dispose()
           Stop-Process -Id $proc.Id -Force
           Write-Host "Smoke test OK: abriu e ficou aberto."
 
@@ -53,4 +60,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: LimpadorTurbo-exe
-          path: publish/LimpadorTurbo.App.exe
+          path: |
+            publish/LimpadorTurbo.exe
+            publish/tela-limpar.png
