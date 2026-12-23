@@ -85,7 +85,7 @@ public sealed class WindowsRecycleBin : IRecycleBinWithReference
             { error = "operação abortada"; return false; }
 
             if (!sink.PostDeleteCalled) { error = "callback PostDeleteItem não foi chamado"; return false; }
-            if (sink.DeleteHResult != 0) { error = $"exclusão falhou (0x{sink.DeleteHResult:X8})"; return false; }
+            if (sink.DeleteHResult < 0) { error = $"exclusão falhou (0x{sink.DeleteHResult:X8})"; return false; }
             if (!sink.CreatedInRecycleBin)
             { error = "item não foi criado na Lixeira (exclusão permanente recusada)"; return false; }
 
@@ -121,7 +121,7 @@ public sealed class WindowsRecycleBin : IRecycleBinWithReference
     [ComImport, Guid("947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IFileOperation
     {
-        [PreserveSig] int Advise([MarshalAs(UnmanagedType.Interface)] object progressSink, out uint cookie);
+        [PreserveSig] int Advise(IFileOperationProgressSink progressSink, out uint cookie);
         [PreserveSig] int Unadvise(uint cookie);
         [PreserveSig] int SetOperationFlags(uint flags);
         [PreserveSig] int SetProgressMessage([MarshalAs(UnmanagedType.LPWStr)] string message);
@@ -149,21 +149,22 @@ public sealed class WindowsRecycleBin : IRecycleBinWithReference
         [PreserveSig] int StartOperations();
         [PreserveSig] int FinishOperations(int hrResult);
         [PreserveSig] int PreRenameItem(uint flags, IShellItem item, [MarshalAs(UnmanagedType.LPWStr)] string newName);
-        [PreserveSig] int PostRenameItem(uint flags, IShellItem item, [MarshalAs(UnmanagedType.LPWStr)] string newName, int hrRename, IShellItem newlyCreated);
+        [PreserveSig] int PostRenameItem(uint flags, IShellItem item, [MarshalAs(UnmanagedType.LPWStr)] string newName, int hrRename, IShellItem? newlyCreated);
         [PreserveSig] int PreMoveItem(uint flags, IShellItem item, IShellItem destination, [MarshalAs(UnmanagedType.LPWStr)] string? newName);
-        [PreserveSig] int PostMoveItem(uint flags, IShellItem item, IShellItem destination, [MarshalAs(UnmanagedType.LPWStr)] string? newName, int hrMove, IShellItem newlyCreated);
+        [PreserveSig] int PostMoveItem(uint flags, IShellItem item, IShellItem destination, [MarshalAs(UnmanagedType.LPWStr)] string? newName, int hrMove, IShellItem? newlyCreated);
         [PreserveSig] int PreCopyItem(uint flags, IShellItem item, IShellItem destination, [MarshalAs(UnmanagedType.LPWStr)] string? newName);
-        [PreserveSig] int PostCopyItem(uint flags, IShellItem item, IShellItem destination, [MarshalAs(UnmanagedType.LPWStr)] string? newName, int hrCopy, IShellItem newlyCreated);
+        [PreserveSig] int PostCopyItem(uint flags, IShellItem item, IShellItem destination, [MarshalAs(UnmanagedType.LPWStr)] string? newName, int hrCopy, IShellItem? newlyCreated);
         [PreserveSig] int PreDeleteItem(uint flags, IShellItem item);
-        [PreserveSig] int PostDeleteItem(uint flags, IShellItem item, int hrDelete, IShellItem newlyCreated);
-        [PreserveSig] int PreNewItem(uint flags, IShellItem destination, [MarshalAs(UnmanagedType.LPWStr)] string name);
-        [PreserveSig] int PostNewItem(uint flags, IShellItem destination, [MarshalAs(UnmanagedType.LPWStr)] string name, [MarshalAs(UnmanagedType.LPWStr)] string templateName, uint attributes, int hrNew, IShellItem newlyCreated);
+        [PreserveSig] int PostDeleteItem(uint flags, IShellItem item, int hrDelete, IShellItem? newlyCreated);
+        [PreserveSig] int PreNewItem(uint flags, IShellItem destination, [MarshalAs(UnmanagedType.LPWStr)] string name, [MarshalAs(UnmanagedType.LPWStr)] string? templateName);
+        [PreserveSig] int PostNewItem(uint flags, IShellItem destination, [MarshalAs(UnmanagedType.LPWStr)] string name, [MarshalAs(UnmanagedType.LPWStr)] string? templateName, uint attributes, int hrNew, IShellItem? newlyCreated);
         [PreserveSig] int UpdateProgress(uint workTotal, uint workSoFar);
         [PreserveSig] int ResetTimer();
         [PreserveSig] int PauseTimer();
         [PreserveSig] int ResumeTimer();
     }
 
+    [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
     private sealed class ProgressSink : IFileOperationProgressSink
     {
         public bool PostDeleteCalled { get; private set; }
@@ -174,16 +175,16 @@ public sealed class WindowsRecycleBin : IRecycleBinWithReference
         public int StartOperations() => 0;
         public int FinishOperations(int hrResult) => 0;
         public int PreRenameItem(uint flags, IShellItem item, string newName) => 0;
-        public int PostRenameItem(uint flags, IShellItem item, string newName, int hrRename, IShellItem newlyCreated) => 0;
+        public int PostRenameItem(uint flags, IShellItem item, string newName, int hrRename, IShellItem? newlyCreated) => 0;
         public int PreMoveItem(uint flags, IShellItem item, IShellItem destination, string? newName) => 0;
-        public int PostMoveItem(uint flags, IShellItem item, IShellItem destination, string? newName, int hrMove, IShellItem newlyCreated) => 0;
+        public int PostMoveItem(uint flags, IShellItem item, IShellItem destination, string? newName, int hrMove, IShellItem? newlyCreated) => 0;
         public int PreCopyItem(uint flags, IShellItem item, IShellItem destination, string? newName) => 0;
-        public int PostCopyItem(uint flags, IShellItem item, IShellItem destination, string? newName, int hrCopy, IShellItem newlyCreated) => 0;
+        public int PostCopyItem(uint flags, IShellItem item, IShellItem destination, string? newName, int hrCopy, IShellItem? newlyCreated) => 0;
         public int PreDeleteItem(uint flags, IShellItem item) =>
             // Sem TSF_DELETE_RECYCLE_IF_POSSIBLE (0x80) seria exclusão permanente: aborta ANTES.
             (flags & 0x80) != 0 ? 0 : unchecked((int)0x80004004); // E_ABORT
 
-        public int PostDeleteItem(uint flags, IShellItem item, int hrDelete, IShellItem newlyCreated)
+        public int PostDeleteItem(uint flags, IShellItem item, int hrDelete, IShellItem? newlyCreated)
         {
             PostDeleteCalled = true;
             DeleteHResult = hrDelete;
@@ -207,8 +208,8 @@ public sealed class WindowsRecycleBin : IRecycleBinWithReference
             return 0;
         }
 
-        public int PreNewItem(uint flags, IShellItem destination, string name) => 0;
-        public int PostNewItem(uint flags, IShellItem destination, string name, string templateName, uint attributes, int hrNew, IShellItem newlyCreated) => 0;
+        public int PreNewItem(uint flags, IShellItem destination, string name, string? templateName) => 0;
+        public int PostNewItem(uint flags, IShellItem destination, string name, string? templateName, uint attributes, int hrNew, IShellItem? newlyCreated) => 0;
         public int UpdateProgress(uint workTotal, uint workSoFar) => 0;
         public int ResetTimer() => 0;
         public int PauseTimer() => 0;

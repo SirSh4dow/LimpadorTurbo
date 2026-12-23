@@ -369,7 +369,8 @@ public sealed class WindowsRecycleCatalog : IRecycleBinCatalog
         [PreserveSig] int PostDeleteItem(uint flags, IShellItemNative item, int hrDelete,
             IShellItemNative? newlyCreated);
         [PreserveSig] int PreNewItem(uint flags, IShellItemNative destination,
-            [MarshalAs(UnmanagedType.LPWStr)] string name);
+            [MarshalAs(UnmanagedType.LPWStr)] string name,
+            [MarshalAs(UnmanagedType.LPWStr)] string? templateName);
         [PreserveSig] int PostNewItem(uint flags, IShellItemNative destination,
             [MarshalAs(UnmanagedType.LPWStr)] string name,
             [MarshalAs(UnmanagedType.LPWStr)] string? templateName, uint attributes, int hrNew,
@@ -409,7 +410,7 @@ public sealed class WindowsRecycleCatalog : IRecycleBinCatalog
         public int PreDeleteItem(uint flags, IShellItemNative item) => 0;
         public int PostDeleteItem(uint flags, IShellItemNative item, int hrDelete,
             IShellItemNative? newlyCreated) => 0;
-        public int PreNewItem(uint flags, IShellItemNative destination, string name) => 0;
+        public int PreNewItem(uint flags, IShellItemNative destination, string name, string? templateName) => 0;
         public int PostNewItem(uint flags, IShellItemNative destination, string name, string? templateName,
             uint attributes, int hrNew, IShellItemNative? newItem) => 0;
         public int UpdateProgress(uint workTotal, uint workSoFar) => 0;
