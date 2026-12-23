@@ -19,6 +19,8 @@ jobs:
       - name: Build
         run: dotnet build LimpadorTurbo.sln --configuration Release --nologo
 
+      - name: Fuso de Brasília (teste de integração da Lixeira)
+        run: tzutil /s "E. South America Standard Time"
       - name: Testes
         run: dotnet test tests/LimpadorTurbo.Tests/LimpadorTurbo.Tests.csproj --configuration Release --no-build --nologo
 
